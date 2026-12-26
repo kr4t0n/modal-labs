@@ -37,7 +37,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["workflow", "server", "app"]
+known-first-party = ["workflow", "server", "app", "config"]
 
 [tool.pytest.ini_options]
 # Every service's suite must be listed here. A new project directory is not
@@ -52,6 +52,7 @@ testpaths = [
     "redgpt2gpt/tests",
     "redcraft3/tests",
     "darkbeast3/tests",
+    "qwen4uncensored/tests",
 ]
 # Every service has a tests/test_workflow.py. importlib mode names modules by
 # full path, so identical basenames across projects no longer collide.

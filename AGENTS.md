@@ -3,23 +3,28 @@
 Repository-level context. Each project directory has its own `AGENTS.md` with
 the design decisions specific to that deployment; read both.
 
-## Why a real ComfyUI, and not a sampling loop
+## Why real inference servers, and not hand-written loops
 
-Every service here runs a headless ComfyUI on the GPU with a thin HTTP layer in
-front, rather than loading weights with `diffusers` and writing a sampling loop.
+Every image service here runs a headless ComfyUI on the GPU with a thin HTTP
+layer in front, rather than loading weights with `diffusers` and writing a
+sampling loop. LLM services follow the exact same rule via `llm_modal`: they run
+upstream **SGLang** directly rather than wrapping `transformers.generate`, so
+paged KV caches, quantised MoE/NVFP4 kernels, speculative decoding, reasoning
+and tool-call parsers, and the OpenAI `/v1/*` wire protocol all stay upstream.
 
-The reason is that the interesting parts of a modern image model — noise
-schedules, guidance variants, quantised kernels, per-architecture text-encoder
-taps — are all upstream code, fixed and tuned by people who work on it full
-time. Reimplementing them buys nothing and drifts silently: the failure mode is
-a plausible image that is subtly wrong, not an exception.
+The reason is that the interesting parts of a modern model — noise schedules,
+guidance variants, quantised kernels, per-architecture text-encoder taps, or
+hybrid GDN/QSA attention and native tokenizers — are all upstream code, fixed
+and tuned by people who work on it full time. Reimplementing them buys nothing
+and drifts silently: the failure mode is plausible output that is subtly wrong,
+not an exception.
 
-It also answers the requirement directly. Because ComfyUI *is* the server, the
-deployed URL speaks the ComfyUI protocol with no translation layer, so any
-ComfyUI client works against it unmodified.
+It also answers the protocol requirement directly. Because ComfyUI *is* the
+image server and SGLang *is* the OpenAI server, every deployed URL speaks its
+native protocol with no translation layer, so existing clients work unmodified.
 
-The cost is a heavier container and a process to supervise. `comfyui_modal`
-absorbs both.
+The cost is heavier containers and subprocesses to supervise. `comfyui_modal`
+and `llm_modal` absorb both.
 
 ## Shape of the repository
 
@@ -31,13 +36,17 @@ modal-labs/
 ├── pyproject.toml        one environment, ruff + pytest config
 ├── comfyui_modal/        shared: image, supervisor, ASGI proxy, graph fragments,
 │                         CLI, weight fetching, test doubles
+├── llm_modal/            shared: pinned SGLang image, supervisor, fail-closed
+│                         Bearer auth, HF snapshot fetcher, CLI, test doubles
 ├── comfy_node/           shared: one ComfyUI node package for every service
 ├── tests/                tests for the shared code
 ├── .github/workflows/    lint, format, test, import-check every Modal app
 └── <project>/
     ├── app.py            the Modal entrypoint — `modal deploy <project>/app.py`
-    ├── server.py         request model, resolver, service-specific routes
-    ├── workflow.py       the model's graph, in ComfyUI API format
+    ├── server.py         (ComfyUI) request model, resolver, service-specific routes
+    ├── workflow.py       (ComfyUI) the model's graph, in ComfyUI API format
+    ├── config.py         (LLM) pinned checkpoint, SGLang launch flags, sampling recipe
+    ├── client.py         CLI client (`health`, `validate`, `generate` / `chat`)
     ├── README.md         how to run it
     └── AGENTS.md         why it is built that way
 ```
@@ -80,9 +89,14 @@ redirect, **published SHA256 verified before install**). Anything without an
 upstream integrity guarantee must carry a digest — a substituted file then fails
 closed regardless of which host served it. Do not add a third fetcher inline.
 
-**Endpoints are authenticated by default.** New web endpoints get
+**Endpoints are authenticated by default.** ComfyUI web endpoints get
 `requires_proxy_auth=True` unless there is a stated reason otherwise (browser
 UIs cannot send the headers — those are meant for `modal serve`, not `deploy`).
+OpenAI-compatible LLM endpoints enforce `Authorization: Bearer <OPENAI_API_KEY>`
+via SGLang's `--api-key` backed by a Modal Secret (failing closed if missing,
+with an ephemeral per-container `SGLANG_ADMIN_API_KEY` locking admin routes),
+because standard OpenAI SDKs and GUIs cannot attach Modal proxy-auth headers;
+`requires_proxy_auth` stays available as an opt-in env flag.
 
 **Pin versions.** Container dependencies, upstream git refs and pre-commit hooks
 are all pinned. Unpinned upstreams have broken deployments silently before.

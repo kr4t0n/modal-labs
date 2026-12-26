@@ -18,8 +18,9 @@ from pathlib import Path
 
 import pytest
 
-from comfyui_modal import cli
+from comfyui_modal import cli as comfy_cli
 from comfyui_modal.testing import install_comfyui_stubs
+from llm_modal import cli as llm_cli
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -42,6 +43,19 @@ SERVICES = sorted(
 )
 
 
+def service_kind(service: str) -> str:
+    """`comfyui` for ComfyUI graph services, `llm` for SGLang OpenAI services."""
+    if (ROOT / service / "workflow.py").is_file():
+        return "comfyui"
+    if (ROOT / service / "config.py").is_file():
+        return "llm"
+    raise AssertionError(f"cannot determine service kind for {service}")
+
+
+def cli_for(service: str):
+    return comfy_cli if service_kind(service) == "comfyui" else llm_cli
+
+
 def app_source(service: str) -> str:
     return (ROOT / service / "app.py").read_text(encoding="utf-8")
 
@@ -53,7 +67,7 @@ def declared_app_name(service: str) -> str:
 
 
 def declared_web_class(service: str) -> str:
-    """The class carrying the `web` asgi_app — the one Modal names the URL for."""
+    """The class carrying the `web` endpoint — the one Modal names the URL for."""
     tree = ast.parse(app_source(service))
     for node in tree.body:
         if isinstance(node, ast.ClassDef) and any(
@@ -70,7 +84,7 @@ def test_there_are_services_to_check():
 
 @pytest.mark.parametrize("service", SERVICES)
 def test_app_name_follows_the_slug_convention(service):
-    assert declared_app_name(service) == f"{service}-comfyui"
+    assert declared_app_name(service) == f"{service}-{service_kind(service)}"
 
 
 @pytest.mark.parametrize("service", SERVICES)
@@ -101,22 +115,29 @@ def test_derived_url_matches_the_documented_template(service):
     )
     assert line, f"comfy_node/.env.example does not document {service}"
     documented = line.split("=", 1)[1]
-    assert cli.derive_url(f"{service.upper()}_MODAL_URL", "your-workspace") == documented
+    assert (
+        cli_for(service).derive_url(f"{service.upper()}_MODAL_URL", "your-workspace") == documented
+    )
 
 
 def test_both_implementations_agree():
     """The node cannot import the CLI's copy, so the two are duplicated."""
-    assert _runtime.MODAL_URL_SUFFIX == cli.MODAL_URL_SUFFIX
-    assert _runtime.WORKSPACE_VAR == cli.WORKSPACE_VAR
+    assert _runtime.MODAL_URL_SUFFIX == comfy_cli.MODAL_URL_SUFFIX == llm_cli.MODAL_URL_SUFFIX
+    assert _runtime.WORKSPACE_VAR == comfy_cli.WORKSPACE_VAR == llm_cli.WORKSPACE_VAR
     for service in SERVICES:
         var = f"{service.upper()}_MODAL_URL"
-        assert _runtime.derive_url(var, "ws") == cli.derive_url(var, "ws")
+        kind = service_kind(service)
+        assert _runtime.derive_url(var, "ws", service_kind=kind) == cli_for(service).derive_url(
+            var, "ws"
+        )
 
 
 def test_a_non_endpoint_variable_is_refused():
     """Deriving from an unrelated name would invent a host silently."""
     with pytest.raises(ValueError):
-        cli.derive_url("MODAL_KEY", "ws")
+        comfy_cli.derive_url("MODAL_KEY", "ws")
+    with pytest.raises(ValueError):
+        llm_cli.derive_url("MODAL_KEY", "ws")
     with pytest.raises(RuntimeError):
         _runtime.derive_url("MODAL_KEY", "ws")
 
@@ -138,13 +159,18 @@ def test_a_non_conforming_variable_still_gets_the_helpful_message(monkeypatch):
 def test_explicit_url_beats_the_workspace(monkeypatch):
     monkeypatch.setenv("MODAL_WORKSPACE", "ws")
     monkeypatch.setenv("DEMO_MODAL_URL", "https://explicit.modal.run/")
-    assert cli.endpoint(None, "DEMO_MODAL_URL") == "https://explicit.modal.run"
+    assert comfy_cli.endpoint(None, "DEMO_MODAL_URL") == "https://explicit.modal.run"
+    assert llm_cli.endpoint(None, "DEMO_MODAL_URL") == "https://explicit.modal.run"
 
 
 def test_workspace_used_when_the_service_variable_is_unset(monkeypatch):
     monkeypatch.delenv("DEMO_MODAL_URL", raising=False)
     monkeypatch.setenv("MODAL_WORKSPACE", "acme")
-    assert cli.endpoint(None, "DEMO_MODAL_URL") == "https://acme--demo-comfyui-demo-web.modal.run"
+    assert (
+        comfy_cli.endpoint(None, "DEMO_MODAL_URL")
+        == "https://acme--demo-comfyui-demo-web.modal.run"
+    )
+    assert llm_cli.endpoint(None, "DEMO_MODAL_URL") == "https://acme--demo-llm-demo-web.modal.run"
 
 
 def test_node_falls_back_to_the_workspace(monkeypatch):
@@ -153,6 +179,10 @@ def test_node_falls_back_to_the_workspace(monkeypatch):
     monkeypatch.setenv("MODAL_WORKSPACE", "acme")
     assert (
         _runtime.endpoint("", "DEMO_MODAL_URL") == "https://acme--demo-comfyui-demo-web.modal.run"
+    )
+    assert (
+        _runtime.endpoint("", "DEMO_MODAL_URL", service_kind="llm")
+        == "https://acme--demo-llm-demo-web.modal.run"
     )
 
 

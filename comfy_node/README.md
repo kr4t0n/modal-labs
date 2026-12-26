@@ -14,6 +14,7 @@ management — it runs unchanged on a CPU-only install.
 | **RedGPT2 GPT / Krea 2 (Modal)** | RedGPT2 / Krea 2 (Modal) |
 | **RedCraft v3 / Krea 2 (Modal)** | RedCraft v3 / Krea 2 (Modal) |
 | **Dark Beast v3 / Krea 2 (Modal)** | Dark Beast v3 / Krea 2 (Modal) |
+| **Qwen4 35B Uncensored (Modal)** | Qwen4 Uncensored (Modal) |
 
 Nodes whose endpoint is unconfigured simply raise a clear error when run, so
 installing the package without deploying every service is fine.
@@ -200,7 +201,21 @@ Its Civitai listing is headlined by a *video* model ("H3 Director Edition") and
 quotes 6-10 steps; that belongs to a different base model on the same page and
 does not apply. This node renders stills.
 
-Every node except **FLUX.2 klein** now has an optional `source_image` input and
+**Qwen4 35B Uncensored (Modal)** → `STRING` (text), `STRING` (reasoning), `STRING` (info)
+
+Calls the remote SGLang OpenAI-compatible API (`/v1/chat/completions`) for
+prompt expansion, rewriting, chat, or image captioning. Wire `text` directly
+into any image node's `prompt` input.
+
+Connect the optional `image` input (up to 4 frames) to describe or analyze
+images using Qwen4's lossless BF16 vision tower. Leave `override_sampling` off
+and the node applies Qwen4's official sampling recipe for the chosen
+`reasoning_effort` (`1.0 / 0.95 / top_k 20 / presence_penalty 0.0` when
+thinking, `0.7 / 0.8 / top_k 20 / presence_penalty 1.5` when `off`). Set
+`OPENAI_API_KEY` in `.env` (or the environment) rather than pasting it into the
+`api_key` widget so exported workflows stay free of credentials.
+
+Every render node except **FLUX.2 klein** now has an optional `source_image` input and
 a `denoise` widget for **img2img**: connect an image and the sampler starts from
 it rather than an empty latent, with `denoise` deciding how much survives.
 Unconnected, nothing changes — `denoise` is not even sent, since below 1 against

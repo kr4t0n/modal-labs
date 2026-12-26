@@ -58,7 +58,7 @@ MODAL_URL_SUFFIX = "_MODAL_URL"
 WORKSPACE_VAR = "MODAL_WORKSPACE"
 
 
-def derive_url(env_var: str, workspace: str) -> str:
+def derive_url(env_var: str, workspace: str, *, service_kind: str = "comfyui") -> str:
     """The deployed URL a service *would* get, from the workspace name alone.
 
     Modal composes web endpoint hostnames deterministically, so one workspace
@@ -71,10 +71,10 @@ def derive_url(env_var: str, workspace: str) -> str:
     if not env_var.endswith(MODAL_URL_SUFFIX):
         raise RuntimeError(f"cannot derive a URL from {env_var!r}")
     slug = env_var[: -len(MODAL_URL_SUFFIX)].lower()
-    return f"https://{workspace}--{slug}-comfyui-{slug}-web.modal.run"
+    return f"https://{workspace}--{slug}-{service_kind}-{slug}-web.modal.run"
 
 
-def endpoint(override: str, env_var: str) -> str:
+def endpoint(override: str, env_var: str, *, service_kind: str = "comfyui") -> str:
     url = (override or setting(env_var)).strip().rstrip("/")
     # The per-service variable wins, so pointing one node at a second deployment
     # or an ephemeral `modal serve` URL stays a one-variable override.
@@ -84,7 +84,7 @@ def endpoint(override: str, env_var: str) -> str:
     # mechanism they were not using.
     workspace = setting(WORKSPACE_VAR).strip()
     if not url and workspace and env_var.endswith(MODAL_URL_SUFFIX):
-        url = derive_url(env_var, workspace)
+        url = derive_url(env_var, workspace, service_kind=service_kind)
     if not url:
         raise RuntimeError(
             f"No endpoint configured. Set {env_var}, or set {WORKSPACE_VAR} to "
@@ -102,9 +102,47 @@ def headers() -> dict[str, str]:
     return {}
 
 
+def openai_headers(api_key_override: str = "") -> dict[str, str]:
+    """OpenAI Bearer auth headers, plus Modal proxy-auth headers if configured."""
+    result = headers()
+    token = (
+        api_key_override.strip()
+        or setting("OPENAI_API_KEY").strip()
+        or setting("LLM_API_KEY").strip()
+    )
+    if token:
+        result["Authorization"] = f"Bearer {token}"
+    return result
+
+
 def post(url: str, path: str, payload: dict[str, Any], timeout: float) -> dict[str, Any]:
     try:
         response = requests.post(f"{url}{path}", json=payload, headers=headers(), timeout=timeout)
+    except requests.RequestException as exc:
+        raise RuntimeError(f"Modal endpoint unreachable at {url}: {exc}") from exc
+    if response.status_code >= 400:
+        raise RuntimeError(
+            f"Modal endpoint returned {response.status_code}: {response.text[:2000]}"
+        )
+    return response.json()
+
+
+def post_openai(
+    url: str,
+    path: str,
+    payload: dict[str, Any],
+    timeout: float,
+    *,
+    api_key: str = "",
+) -> dict[str, Any]:
+    """POST to an OpenAI-compatible Modal endpoint with Bearer authentication."""
+    try:
+        response = requests.post(
+            f"{url}{path}",
+            json=payload,
+            headers=openai_headers(api_key),
+            timeout=timeout,
+        )
     except requests.RequestException as exc:
         raise RuntimeError(f"Modal endpoint unreachable at {url}: {exc}") from exc
     if response.status_code >= 400:

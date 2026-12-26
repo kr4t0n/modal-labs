@@ -65,6 +65,7 @@ def test_every_service_registers_its_node():
         "RedGPT2GPTModal",
         "RedCraft3Modal",
         "DarkBeast3Modal",
+        "Qwen4UncensoredModal",
     }
     assert set(comfy_node.NODE_DISPLAY_NAME_MAPPINGS) == set(comfy_node.NODE_CLASS_MAPPINGS)
 
@@ -201,6 +202,21 @@ def test_every_service_registers_its_node():
                 "denoise",
             ],
         ),
+        (
+            "Qwen4UncensoredModal",
+            [
+                "prompt",
+                "system_prompt",
+                "reasoning_effort",
+                "max_tokens",
+                "override_sampling",
+                "temperature",
+                "top_p",
+                "top_k",
+                "presence_penalty",
+                "seed",
+            ],
+        ),
     ],
 )
 def test_widget_names_and_order_are_stable(node_id, expected):
@@ -225,6 +241,7 @@ def test_widget_names_and_order_are_stable(node_id, expected):
         ("RedGPT2GPTModal", {"source_image"}),
         ("RedCraft3Modal", {"source_image"}),
         ("DarkBeast3Modal", {"source_image"}),
+        ("Qwen4UncensoredModal", {"image", "model", "api_key"}),
     ],
 )
 def test_optional_inputs_beyond_transport_are_pinned(node_id, extra):
@@ -578,3 +595,147 @@ def test_references_are_capped_at_the_servers_limit(monkeypatch):
     """The server rejects more than 4; sending 5 would fail the whole render."""
     payload = drive_klein(monkeypatch, reference_image=FakeBatch(["a", "b", "c", "d", "e", "f"]))
     assert len(payload["reference_images"]) == 4
+
+
+# --- Qwen4 Uncensored LLM/VLM node ------------------------------------------
+
+
+def test_qwen4_node_returns_text_reasoning_and_info():
+    node = comfy_node.NODE_CLASS_MAPPINGS["Qwen4UncensoredModal"]
+    assert node.RETURN_TYPES == ("STRING", "STRING", "STRING")
+    assert node.RETURN_NAMES == ("text", "reasoning", "info")
+
+
+def test_qwen4_node_mirrors_service_config():
+    """The standalone node must stay aligned with qwen4uncensored/config.py."""
+    import importlib
+    import sys
+    from pathlib import Path
+
+    directory = str(Path(__file__).resolve().parents[1] / "qwen4uncensored")
+    saved = sys.modules.pop("config", None)
+    sys.path.insert(0, directory)
+    try:
+        cfg = importlib.import_module("config")
+    finally:
+        sys.path.remove(directory)
+        sys.modules.pop("config", None)
+        if saved is not None:
+            sys.modules["config"] = saved
+
+    node_mod = comfy_node.nodes_qwen4uncensored
+    assert node_mod.DEFAULT_MODEL == cfg.SERVED_MODEL_NAME
+    assert set(node_mod.REASONING_EFFORTS) == set(cfg.VALID_REASONING_EFFORTS)
+    assert node_mod.THINKING_SAMPLING == cfg.THINKING_SAMPLING
+    assert node_mod.NON_THINKING_SAMPLING == cfg.NON_THINKING_SAMPLING
+
+
+def test_openai_headers_prefer_override_then_env_and_keep_modal_headers(monkeypatch):
+    monkeypatch.setattr(_runtime, "_dotenv", dict)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    monkeypatch.delenv("MODAL_KEY", raising=False)
+    monkeypatch.delenv("MODAL_SECRET", raising=False)
+    assert _runtime.openai_headers() == {}
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-env")
+    assert _runtime.openai_headers() == {"Authorization": "Bearer sk-env"}
+    assert _runtime.openai_headers("sk-widget") == {"Authorization": "Bearer sk-widget"}
+
+    monkeypatch.setenv("MODAL_KEY", "wk-1")
+    monkeypatch.setenv("MODAL_SECRET", "ws-1")
+    assert _runtime.openai_headers() == {
+        "Authorization": "Bearer sk-env",
+        "Modal-Key": "wk-1",
+        "Modal-Secret": "ws-1",
+    }
+
+
+def drive_qwen4(monkeypatch, **overrides):
+    captured: dict = {}
+    node = comfy_node.NODE_CLASS_MAPPINGS["Qwen4UncensoredModal"]()
+    monkeypatch.setattr(
+        comfy_node.nodes_qwen4uncensored,
+        "from_tensor",
+        lambda batch: [f"b64-{i}" for i in range(len(batch))],
+    )
+
+    def fake_post(url, path, payload, timeout, *, api_key=""):
+        captured.update({"url": url, "path": path, "payload": payload, "api_key": api_key})
+        return {
+            "model": payload["model"],
+            "choices": [
+                {
+                    "message": {"content": "expanded prompt", "reasoning_content": "thought"},
+                    "finish_reason": "stop",
+                }
+            ],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 20},
+        }
+
+    monkeypatch.setattr(comfy_node.nodes_qwen4uncensored, "post_openai", fake_post)
+    kwargs = dict(
+        prompt="hello",
+        system_prompt="be brief",
+        reasoning_effort="high",
+        max_tokens=512,
+        override_sampling=False,
+        temperature=0.2,
+        top_p=0.5,
+        top_k=10,
+        presence_penalty=0.9,
+        seed=0,
+        endpoint="https://x.modal.run",
+    )
+    kwargs.update(overrides)
+    outputs = node.generate(**kwargs)
+    return captured, outputs
+
+
+def test_qwen4_node_applies_mode_sampling_when_override_is_off(monkeypatch):
+    thinking, outputs = drive_qwen4(monkeypatch, reasoning_effort="high", override_sampling=False)
+    assert thinking["path"] == "/v1/chat/completions"
+    assert thinking["payload"]["temperature"] == 1.0
+    assert thinking["payload"]["presence_penalty"] == 0.0
+    assert "seed" not in thinking["payload"]
+    assert outputs[0] == "expanded prompt"
+    assert outputs[1] == "thought"
+
+    non_thinking, _ = drive_qwen4(monkeypatch, reasoning_effort="off", override_sampling=False)
+    assert non_thinking["payload"]["temperature"] == 0.7
+    assert non_thinking["payload"]["top_p"] == 0.8
+    assert non_thinking["payload"]["presence_penalty"] == 1.5
+
+
+def test_qwen4_node_respects_override_sampling_and_seed(monkeypatch):
+    captured, _ = drive_qwen4(
+        monkeypatch, override_sampling=True, temperature=0.3, top_p=0.6, seed=42
+    )
+    assert captured["payload"]["temperature"] == 0.3
+    assert captured["payload"]["top_p"] == 0.6
+    assert captured["payload"]["seed"] == 42
+
+
+def test_qwen4_node_encodes_optional_vision_images_up_to_cap(monkeypatch):
+    captured, _ = drive_qwen4(monkeypatch, image=FakeBatch(["f0", "f1", "f2", "f3", "f4"]))
+    user_msg = captured["payload"]["messages"][-1]
+    assert isinstance(user_msg["content"], list)
+    image_parts = [p for p in user_msg["content"] if p["type"] == "image_url"]
+    assert len(image_parts) == 4
+    assert image_parts[0]["image_url"]["url"] == "data:image/png;base64,b64-0"
+    assert user_msg["content"][-1] == {"type": "text", "text": "hello"}
+
+
+def test_qwen4_node_empty_image_batch_stays_text_only(monkeypatch):
+    captured, _ = drive_qwen4(monkeypatch, image=FakeBatch([]))
+    assert captured["payload"]["messages"][-1] == {"role": "user", "content": "hello"}
+
+
+def test_qwen4_node_derives_llm_url_from_workspace(monkeypatch):
+    monkeypatch.setattr(_runtime, "_dotenv", dict)
+    monkeypatch.delenv("QWEN4UNCENSORED_MODAL_URL", raising=False)
+    monkeypatch.setenv("MODAL_WORKSPACE", "acme")
+    assert (
+        comfy_node.nodes_qwen4uncensored._endpoint_url("")
+        == "https://acme--qwen4uncensored-llm-qwen4uncensored-web.modal.run"
+    )

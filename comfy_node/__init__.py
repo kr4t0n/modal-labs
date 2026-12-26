@@ -8,6 +8,7 @@ from . import (
     nodes_darkbeast3,
     nodes_finepornv4,
     nodes_flux2klein,
+    nodes_qwen4uncensored,
     nodes_redcraft3,
     nodes_redgpt2gpt,
     nodes_ultra,
@@ -22,6 +23,7 @@ NODE_CLASS_MAPPINGS = {
     **nodes_redgpt2gpt.NODE_CLASS_MAPPINGS,
     **nodes_redcraft3.NODE_CLASS_MAPPINGS,
     **nodes_darkbeast3.NODE_CLASS_MAPPINGS,
+    **nodes_qwen4uncensored.NODE_CLASS_MAPPINGS,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
@@ -32,6 +34,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     **nodes_redgpt2gpt.NODE_DISPLAY_NAME_MAPPINGS,
     **nodes_redcraft3.NODE_DISPLAY_NAME_MAPPINGS,
     **nodes_darkbeast3.NODE_DISPLAY_NAME_MAPPINGS,
+    **nodes_qwen4uncensored.NODE_DISPLAY_NAME_MAPPINGS,
 }
 
 __all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS"]

@@ -51,10 +51,18 @@ def test_no_configured_testpath_is_stale():
 
 
 def test_every_service_ships_the_expected_modules():
-    """A service is `app.py` + `server.py` + `workflow.py` + docs, by convention."""
+    """Each service ships its kind's modules (`workflow`+`server` or `config`+`client`) plus docs."""
     for suite in sorted(discovered_suites()):
         project = ROOT / suite.split("/")[0]
-        for required in ("app.py", "server.py", "workflow.py", "README.md", "AGENTS.md"):
+        if (project / "workflow.py").is_file():
+            required_files = ("app.py", "server.py", "workflow.py", "README.md", "AGENTS.md")
+        elif (project / "config.py").is_file():
+            required_files = ("app.py", "config.py", "client.py", "README.md", "AGENTS.md")
+        else:
+            raise AssertionError(
+                f"{project.name} is neither a ComfyUI service (workflow.py) nor an LLM service (config.py)"
+            )
+        for required in required_files:
             assert (project / required).is_file(), f"{project.name} is missing {required}"
 
 
