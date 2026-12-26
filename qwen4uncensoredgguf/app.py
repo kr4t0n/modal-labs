@@ -11,8 +11,8 @@ Only the Modal object graph lives here; the `llama-server` flag recipe is in
 `config.py` and the shared supervisor/image/fetcher live in `llm_modal`.
 
     modal secret create llm-api-key OPENAI_API_KEY=sk-...   # reuse existing secret
-    modal run qwen4gguf/app.py::download_models             # one-off, ~36 GB into Volume
-    modal deploy qwen4gguf/app.py                           # OpenAI-compatible endpoint
+    modal run qwen4uncensoredgguf/app.py::download_models             # one-off, ~36 GB into Volume
+    modal deploy qwen4uncensoredgguf/app.py                           # OpenAI-compatible endpoint
 
 Deploy-time configuration comes from the environment; see .env.example.
 """
@@ -36,18 +36,18 @@ import config  # noqa: E402
 from llm_modal import service, weights  # noqa: E402
 from llm_modal.service import HOST, LLAMA_DEFAULT_PORT, LLAMA_SERVER_BIN, MODELS_DIR  # noqa: E402
 
-APP_NAME = "qwen4gguf-llm"
+APP_NAME = "qwen4uncensoredgguf-llm"
 MODEL_DIR = f"{MODELS_DIR}/{config.MODEL_SUBDIR}"
 
 # --- Deploy-time configuration ----------------------------------------------
 SETTINGS = service.Settings.from_env(
-    "QWEN4GGUF",
+    "QWEN4UNCENSOREDGGUF",
     gpu=config.DEFAULT_GPU,
     scaledown_window=180,
     concurrent_inputs=8,
 )
-LAUNCH = config.LaunchConfig.from_env("QWEN4GGUF")
-MEMORY_MB = int(os.environ.get("QWEN4GGUF_MEMORY_MB", str(config.DEFAULT_MEMORY_MB)))
+LAUNCH = config.LaunchConfig.from_env("QWEN4UNCENSOREDGGUF")
+MEMORY_MB = int(os.environ.get("QWEN4UNCENSOREDGGUF_MEMORY_MB", str(config.DEFAULT_MEMORY_MB)))
 REQUIRED_FILES = config.required_model_files(LAUNCH)
 
 # --- Weights ----------------------------------------------------------------
@@ -62,7 +62,7 @@ MODEL_REPO = weights.HuggingFaceRepo(
     allow_patterns=config.download_allow_patterns(LAUNCH),
 )
 
-models_volume = modal.Volume.from_name("qwen4gguf-models", create_if_missing=True)
+models_volume = modal.Volume.from_name("qwen4uncensoredgguf-models", create_if_missing=True)
 
 image = service.build_llama_cpp_image(["config", "llm_modal"])
 
@@ -100,7 +100,7 @@ def download_models(force: bool = False) -> str:
     max_containers=SETTINGS.max_containers,
 )
 @modal.concurrent(max_inputs=SETTINGS.concurrent_inputs, target_inputs=SETTINGS.concurrent_inputs)
-class Qwen4Gguf:
+class Qwen4UncensoredGguf:
     """A container running `llama-server`, serving OpenAI-compatible HTTP directly."""
 
     @modal.enter()
@@ -146,7 +146,7 @@ class Qwen4Gguf:
         reasoning_effort: str = config.DEFAULT_REASONING_EFFORT,
         max_tokens: int = 1024,
     ) -> dict:
-        """Direct call path, so `modal run qwen4gguf/app.py` smoke-tests without a client."""
+        """Direct call path, so `modal run qwen4uncensoredgguf/app.py` smoke-tests without a client."""
         import httpx
 
         from llm_modal.cli import build_chat_payload
@@ -183,8 +183,8 @@ def main(
     reasoning_effort: str = config.DEFAULT_REASONING_EFFORT,
     max_tokens: int = 1024,
 ) -> None:
-    """End-to-end smoke test: `modal run qwen4gguf/app.py`."""
-    result = Qwen4Gguf().chat.remote(
+    """End-to-end smoke test: `modal run qwen4uncensoredgguf/app.py`."""
+    result = Qwen4UncensoredGguf().chat.remote(
         prompt,
         system_prompt=system_prompt,
         reasoning_effort=reasoning_effort,

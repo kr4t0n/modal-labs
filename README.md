@@ -17,7 +17,7 @@ environment and tooling.
 | [`redcraft3/`](redcraft3/) | RedCraft v3 — a Krea 2 finetune, fp8, the only one whose author publishes a sampler recipe |
 | [`darkbeast3/`](darkbeast3/) | Dark Beast v3 — a Krea 2 finetune, int8, from a listing whose headline product is a video model |
 | [`qwen4uncensored/`](qwen4uncensored/) | Qwen4-35B-A3B-UNCENSORED-NVFP4 via SGLang — OpenAI-compatible API (text, reasoning, vision, tool calling) with DFlash2 speculative decoding on Blackwell (`RTX-PRO-6000` default, `~$3.39/hr`) |
-| [`qwen4gguf/`](qwen4gguf/) | Qwen4-35B-A3B-UNCENSORED-GGUF via `llama-server` — low-cost OpenAI-compatible API (`Q4_K_M` + lazy-mmap Engram + CPU `mmproj` vision) on an NVIDIA `L4` (`~$0.74/hr`) with fast cold starts |
+| [`qwen4uncensoredgguf/`](qwen4uncensoredgguf/) | Qwen4-35B-A3B-UNCENSORED-GGUF via `llama-server` — low-cost OpenAI-compatible API (`Q4_K_M` + lazy-mmap Engram + CPU `mmproj` vision) on an NVIDIA `L4` (`~$0.74/hr`) with fast cold starts |
 
 Each image service exposes one URL that is simultaneously a real ComfyUI server
 and a typed `/generate` contract, so a CPU-only ComfyUI can stay the UI while

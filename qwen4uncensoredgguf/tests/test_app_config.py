@@ -1,4 +1,4 @@
-"""Checks on the `qwen4gguf` Modal app definition that need no Modal credentials."""
+"""Checks on the `qwen4uncensoredgguf` Modal app definition that need no Modal credentials."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from llm_modal import service  # noqa: E402
 
 
 def test_app_name_and_volume_are_distinct():
-    assert app.APP_NAME == "qwen4gguf-llm"
+    assert app.APP_NAME == "qwen4uncensoredgguf-llm"
     assert app.app.name == app.APP_NAME
 
 

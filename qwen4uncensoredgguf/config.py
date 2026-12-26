@@ -10,8 +10,8 @@ Tuned for an NVIDIA L4 (24 GB VRAM, ~$0.74/hr on Modal):
 * `q8_0` KV cache (`~340 MiB` at `32768` context across Qwen4's 10 QSA layers)
 * Vision projector (`mmproj-Qwen4-35B-A3B-BF16.gguf`, 861 MB) kept on CPU by
   default (`--no-mmproj-offload`) so vision stays available at 0 MiB VRAM cost
-* Overridable for larger GPUs (`QWEN4GGUF_GPU=L40S`, `QWEN4GGUF_QUANT=Q6_K`,
-  `QWEN4GGUF_SPECULATIVE_MODE=dflash2`, `QWEN4GGUF_MMPROJ_OFFLOAD=1`).
+* Overridable for larger GPUs (`QWEN4UNCENSOREDGGUF_GPU=L40S`, `QWEN4UNCENSOREDGGUF_QUANT=Q6_K`,
+  `QWEN4UNCENSOREDGGUF_SPECULATIVE_MODE=dflash2`, `QWEN4UNCENSOREDGGUF_MMPROJ_OFFLOAD=1`).
 """
 
 from __future__ import annotations
@@ -91,7 +91,7 @@ DEFAULT_PARALLEL = 1
 DEFAULT_GPU_LAYERS = 999
 DEFAULT_ENABLE_VISION = True
 # Offload the 861 MB BF16 vision projector to CPU on 24 GB L4 so it consumes
-# 0 MiB of VRAM; set QWEN4GGUF_MMPROJ_OFFLOAD=1 on 48 GB+ GPUs like L40S.
+# 0 MiB of VRAM; set QWEN4UNCENSOREDGGUF_MMPROJ_OFFLOAD=1 on 48 GB+ GPUs like L40S.
 DEFAULT_MMPROJ_OFFLOAD = False
 
 # --- Sampling & reasoning defaults ------------------------------------------
@@ -176,7 +176,7 @@ class LaunchConfig:
             raise ConfigError(f"gpu_layers must be non-negative, got {self.gpu_layers}")
 
     @classmethod
-    def from_env(cls, prefix: str = "QWEN4GGUF") -> LaunchConfig:
+    def from_env(cls, prefix: str = "QWEN4UNCENSOREDGGUF") -> LaunchConfig:
         def value(name: str, default: str) -> str:
             return os.environ.get(f"{prefix}_{name}", default)
 

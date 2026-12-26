@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Command-line client for the deployed Qwen4-35B-A3B-UNCENSORED-GGUF API.
 
-export MODAL_WORKSPACE=your-workspace   # or QWEN4GGUF_MODAL_URL=https://...modal.run
+export MODAL_WORKSPACE=your-workspace   # or QWEN4UNCENSOREDGGUF_MODAL_URL=https://...modal.run
 export OPENAI_API_KEY=sk-...
 
-uv run qwen4gguf/client.py health
-uv run qwen4gguf/client.py models
-uv run qwen4gguf/client.py validate
-uv run qwen4gguf/client.py chat "Write a concise photographic prompt for a rainy Kyoto alley"
-uv run qwen4gguf/client.py chat "Describe this image in detail" --image photo.png --reasoning-effort low
-uv run qwen4gguf/client.py chat "Explain sparse attention" --stream --show-reasoning
+uv run qwen4uncensoredgguf/client.py health
+uv run qwen4uncensoredgguf/client.py models
+uv run qwen4uncensoredgguf/client.py validate
+uv run qwen4uncensoredgguf/client.py chat "Write a concise photographic prompt for a rainy Kyoto alley"
+uv run qwen4uncensoredgguf/client.py chat "Describe this image in detail" --image photo.png --reasoning-effort low
+uv run qwen4uncensoredgguf/client.py chat "Explain sparse attention" --stream --show-reasoning
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 import config
 from llm_modal import cli
 
-ENV_URL = "QWEN4GGUF_MODAL_URL"
+ENV_URL = "QWEN4UNCENSOREDGGUF_MODAL_URL"
 
 
 def main() -> None:

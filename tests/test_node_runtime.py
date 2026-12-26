@@ -66,7 +66,7 @@ def test_every_service_registers_its_node():
         "RedCraft3Modal",
         "DarkBeast3Modal",
         "Qwen4UncensoredModal",
-        "Qwen4GgufModal",
+        "Qwen4UncensoredGgufModal",
     }
     assert set(comfy_node.NODE_DISPLAY_NAME_MAPPINGS) == set(comfy_node.NODE_CLASS_MAPPINGS)
 
@@ -219,7 +219,7 @@ def test_every_service_registers_its_node():
             ],
         ),
         (
-            "Qwen4GgufModal",
+            "Qwen4UncensoredGgufModal",
             [
                 "prompt",
                 "system_prompt",
@@ -258,7 +258,7 @@ def test_widget_names_and_order_are_stable(node_id, expected):
         ("RedCraft3Modal", {"source_image"}),
         ("DarkBeast3Modal", {"source_image"}),
         ("Qwen4UncensoredModal", {"image", "model", "api_key"}),
-        ("Qwen4GgufModal", {"image", "model", "api_key"}),
+        ("Qwen4UncensoredGgufModal", {"image", "model", "api_key"}),
     ],
 )
 def test_optional_inputs_beyond_transport_are_pinned(node_id, extra):
@@ -751,25 +751,25 @@ def test_qwen4_node_empty_image_batch_stays_text_only(monkeypatch):
 def test_qwen4_node_derives_llm_url_from_workspace(monkeypatch):
     monkeypatch.setattr(_runtime, "_dotenv", dict)
     monkeypatch.delenv("QWEN4UNCENSORED_MODAL_URL", raising=False)
-    monkeypatch.delenv("QWEN4GGUF_MODAL_URL", raising=False)
+    monkeypatch.delenv("QWEN4UNCENSOREDGGUF_MODAL_URL", raising=False)
     monkeypatch.setenv("MODAL_WORKSPACE", "acme")
     assert (
         comfy_node.nodes_qwen4uncensored._endpoint_url("")
         == "https://acme--qwen4uncensored-llm-qwen4uncensored-web.modal.run"
     )
     assert (
-        comfy_node.nodes_qwen4gguf._endpoint_url("")
-        == "https://acme--qwen4gguf-llm-qwen4gguf-web.modal.run"
+        comfy_node.nodes_qwen4uncensoredgguf._endpoint_url("")
+        == "https://acme--qwen4uncensoredgguf-llm-qwen4uncensoredgguf-web.modal.run"
     )
 
 
 def test_qwen4_gguf_node_mirrors_service_config():
-    """The standalone GGUF node must stay aligned with qwen4gguf/config.py."""
+    """The standalone GGUF node must stay aligned with qwen4uncensoredgguf/config.py."""
     import importlib
     import sys
     from pathlib import Path
 
-    directory = str(Path(__file__).resolve().parents[1] / "qwen4gguf")
+    directory = str(Path(__file__).resolve().parents[1] / "qwen4uncensoredgguf")
     saved = sys.modules.pop("config", None)
     sys.path.insert(0, directory)
     try:
@@ -780,7 +780,7 @@ def test_qwen4_gguf_node_mirrors_service_config():
         if saved is not None:
             sys.modules["config"] = saved
 
-    node_mod = comfy_node.nodes_qwen4gguf
+    node_mod = comfy_node.nodes_qwen4uncensoredgguf
     assert node_mod.DEFAULT_MODEL == cfg.SERVED_MODEL_NAME
     assert set(node_mod.REASONING_EFFORTS) == set(cfg.VALID_REASONING_EFFORTS)
     assert node_mod.THINKING_SAMPLING == cfg.THINKING_SAMPLING

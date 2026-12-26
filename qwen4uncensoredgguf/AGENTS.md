@@ -11,7 +11,7 @@ cold start) for peak throughput and multi-user batching. For light or personal
 interactive use, most of a Modal bill comes from cold-start time and the idle
 scaledown tail rather than active decode seconds.
 
-`qwen4gguf/` runs upstream **`llama.cpp` (`llama-server`)** directly from the
+`qwen4uncensoredgguf/` runs upstream **`llama.cpp` (`llama-server`)** directly from the
 pinned official CUDA image (`ghcr.io/ggml-org/llama.cpp:server-cuda-b13719`)
 via `llm_modal`. Because `llama.cpp` lazily memory-maps Qwen4's 20B Engram/PLE
 table (`--load-mode mmap --lazy-mode on`) and skips multi-minute CUDA/TileLang
@@ -27,7 +27,7 @@ in `config.py` is sized around that ceiling and pinned in `tests/test_config.py`
   is `35 GiB` on disk, of which `~14.4 GiB` is the embedded `Q5_1` Engram/PLE
   table. Lazy mmap keeps that table in the OS page cache instead of GPU VRAM,
   bringing active GPU weights down to `~20.6 GiB`. Container host RAM defaults
-  to `24576 MiB` (`QWEN4GGUF_MEMORY_MB`) so Modal's FUSE Volume page cache stays
+  to `24576 MiB` (`QWEN4UNCENSOREDGGUF_MEMORY_MB`) so Modal's FUSE Volume page cache stays
   warm without thrashing.
 - **`-fa on -ctk q8_0 -ctv q8_0 -c 32768 --parallel 1`.** Only 10 of Qwen4's 41
   layers build a KV cache (`~10.6 KiB/tok` at `q8_0`), so 32K context takes only
@@ -35,11 +35,11 @@ in `config.py` is sized around that ceiling and pinned in `tests/test_config.py`
   with `bf16` KV (`~2.56 GiB`) will OOM an L4.
 - **`--mmproj ... --no-mmproj-offload` by default.** Keeps lossless BF16 vision
   working while holding the 861 MB projector in CPU RAM (`0 MiB` VRAM). Set
-  `QWEN4GGUF_MMPROJ_OFFLOAD=1` on 48 GB+ GPUs like `L40S`.
+  `QWEN4UNCENSOREDGGUF_MMPROJ_OFFLOAD=1` on 48 GB+ GPUs like `L40S`.
 - **`speculative_mode="none"` by default on L4.** With `~20.6 GiB` active
   weights + `~0.33 GiB` KV + `~0.5 GiB` compute scratch, leaving `~1.0 GiB`
   margin avoids borderline OOMs. On `L40S` (or `IQ2_XXS` on L4), set
-  `QWEN4GGUF_SPECULATIVE_MODE=dflash2` (`--spec-type draft-dflash2 --spec-draft-n-max 7`)
+  `QWEN4UNCENSOREDGGUF_SPECULATIVE_MODE=dflash2` (`--spec-type draft-dflash2 --spec-draft-n-max 7`)
   or `mtp` (`--spec-type draft-mtp --spec-draft-n-max 3`). Always pass
   `--spec-draft-n-max 7` for DFlash2 (block size 8) — `llama-server` defaults
   to 3 otherwise.
@@ -59,8 +59,8 @@ standalone Engram tables, 3 MTP heads, 2 DFlash2 drafts, and demo videos.
 `config.download_allow_patterns(LAUNCH)` restricts `weights.download_repo` to
 just the active quant + optional `mmproj` + optional draft + `LICENSE*`
 (`~36 GB` for default `Q4_K_M + mmproj`). Because `weights.is_snapshot_ready`
-verifies every file in `REQUIRED_FILES`, changing `QWEN4GGUF_QUANT` or
-`QWEN4GGUF_SPECULATIVE_MODE` and re-running `download_models` fetches only the
+verifies every file in `REQUIRED_FILES`, changing `QWEN4UNCENSOREDGGUF_QUANT` or
+`QWEN4UNCENSOREDGGUF_SPECULATIVE_MODE` and re-running `download_models` fetches only the
 missing file(s).
 
 ## Authentication & naming convention
@@ -71,11 +71,11 @@ missing file(s).
   `llama-server` for readiness probes; all `/v1/*` routes return `401` without
   a valid Bearer token.
 - Naming convention pinned by `tests/test_endpoint_convention.py`:
-  - Directory: `qwen4gguf`
-  - Modal App: `qwen4gguf-llm`
-  - Web class: `Qwen4Gguf`
-  - Env var: `QWEN4GGUF_MODAL_URL`
-  - Derived URL: `https://<workspace>--qwen4gguf-llm-qwen4gguf-web.modal.run`
+  - Directory: `qwen4uncensoredgguf`
+  - Modal App: `qwen4uncensoredgguf-llm`
+  - Web class: `Qwen4UncensoredGguf`
+  - Env var: `QWEN4UNCENSOREDGGUF_MODAL_URL`
+  - Derived URL: `https://<workspace>--qwen4uncensoredgguf-llm-qwen4uncensoredgguf-web.modal.run`
 
 ## Known gotchas
 

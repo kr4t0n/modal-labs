@@ -206,7 +206,7 @@ does not apply. This node renders stills.
 
 Calls the remote OpenAI-compatible API (`/v1/chat/completions`) — backed by
 SGLang on Blackwell (`qwen4uncensored/`) or `llama-server` on an L4
-(`qwen4gguf/`) — for prompt expansion, rewriting, chat, or image captioning.
+(`qwen4uncensoredgguf/`) — for prompt expansion, rewriting, chat, or image captioning.
 Wire `text` directly into any image node's `prompt` input.
 
 Connect the optional `image` input (up to 4 frames) to describe or analyze

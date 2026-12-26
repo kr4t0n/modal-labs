@@ -12,13 +12,13 @@ from .nodes_qwen4uncensored import (
     Qwen4UncensoredModal,
 )
 
-ENV_URL = "QWEN4GGUF_MODAL_URL"
+ENV_URL = "QWEN4UNCENSOREDGGUF_MODAL_URL"
 CATEGORY = "Qwen4 Uncensored GGUF (Modal)"
-# Hand-maintained mirror of qwen4gguf/config.py; pinned by tests/test_node_runtime.py.
+# Hand-maintained mirror of qwen4uncensoredgguf/config.py; pinned by tests/test_node_runtime.py.
 DEFAULT_MODEL = "qwen4-35b-a3b-uncensored-gguf"
 
 
-class Qwen4GgufModal(Qwen4UncensoredModal):
+class Qwen4UncensoredGgufModal(Qwen4UncensoredModal):
     """Budget L4 GGUF sibling to `Qwen4UncensoredModal` (same OpenAI contract)."""
 
     CATEGORY = CATEGORY
@@ -86,9 +86,9 @@ def _endpoint_url(override: str) -> str:
     return endpoint(override, ENV_URL, service_kind="llm")
 
 
-NODE_CLASS_MAPPINGS = {"Qwen4GgufModal": Qwen4GgufModal}
+NODE_CLASS_MAPPINGS = {"Qwen4UncensoredGgufModal": Qwen4UncensoredGgufModal}
 
-NODE_DISPLAY_NAME_MAPPINGS = {"Qwen4GgufModal": "Qwen4 35B Uncensored GGUF (Modal)"}
+NODE_DISPLAY_NAME_MAPPINGS = {"Qwen4UncensoredGgufModal": "Qwen4 35B Uncensored GGUF (Modal)"}
 
 __all__ = [
     "DEFAULT_MODEL",
@@ -98,5 +98,5 @@ __all__ = [
     "NON_THINKING_SAMPLING",
     "REASONING_EFFORTS",
     "THINKING_SAMPLING",
-    "Qwen4GgufModal",
+    "Qwen4UncensoredGgufModal",
 ]

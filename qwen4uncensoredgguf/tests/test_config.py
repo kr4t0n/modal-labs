@@ -130,14 +130,14 @@ def test_download_allow_patterns_stays_selective():
 
 
 def test_env_overrides_are_respected(monkeypatch):
-    monkeypatch.setenv("QWEN4GGUF_QUANT", "q6_k")
-    monkeypatch.setenv("QWEN4GGUF_SPECULATIVE_MODE", "dflash2")
-    monkeypatch.setenv("QWEN4GGUF_DFLASH2_QUANT", "bf16")
-    monkeypatch.setenv("QWEN4GGUF_CONTEXT_LENGTH", "131072")
-    monkeypatch.setenv("QWEN4GGUF_KV_CACHE_TYPE", "q4_0")
-    monkeypatch.setenv("QWEN4GGUF_MMPROJ_OFFLOAD", "1")
+    monkeypatch.setenv("QWEN4UNCENSOREDGGUF_QUANT", "q6_k")
+    monkeypatch.setenv("QWEN4UNCENSOREDGGUF_SPECULATIVE_MODE", "dflash2")
+    monkeypatch.setenv("QWEN4UNCENSOREDGGUF_DFLASH2_QUANT", "bf16")
+    monkeypatch.setenv("QWEN4UNCENSOREDGGUF_CONTEXT_LENGTH", "131072")
+    monkeypatch.setenv("QWEN4UNCENSOREDGGUF_KV_CACHE_TYPE", "q4_0")
+    monkeypatch.setenv("QWEN4UNCENSOREDGGUF_MMPROJ_OFFLOAD", "1")
 
-    cfg = config.LaunchConfig.from_env("QWEN4GGUF")
+    cfg = config.LaunchConfig.from_env("QWEN4UNCENSOREDGGUF")
     assert cfg.quant == "Q6_K"
     assert cfg.speculative_mode == "dflash2"
     assert cfg.dflash2_quant == "BF16"
