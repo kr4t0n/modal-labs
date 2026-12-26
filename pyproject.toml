@@ -53,6 +53,7 @@ testpaths = [
     "redcraft3/tests",
     "darkbeast3/tests",
     "qwen4uncensored/tests",
+    "qwen4gguf/tests",
 ]
 # Every service has a tests/test_workflow.py. importlib mode names modules by
 # full path, so identical basenames across projects no longer collide.

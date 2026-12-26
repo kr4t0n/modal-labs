@@ -1,9 +1,9 @@
-"""Modal-side plumbing shared by every SGLang-backed LLM service.
+"""Modal-side plumbing shared by every OpenAI-compatible LLM service.
 
 The Modal decorators live in each service's `app.py` — Modal discovers them at
 module scope in the file you deploy — while everything they call lives here:
-the pinned SGLang container image, deploy-time settings, fail-closed API-key
-resolution, and the subprocess supervisor.
+the pinned inference server images (SGLang and llama.cpp), deploy-time
+settings, fail-closed API-key resolution, and the subprocess supervisors.
 """
 
 from __future__ import annotations
@@ -21,16 +21,21 @@ import modal
 # Pinned SGLang release (CUDA 13.4, native Qwen4 MoE + modelopt_mixed + DFlash2
 # + qwen4 reasoning/tool parsers). Never float `:latest` or nightly tags.
 SGLANG_IMAGE_TAG = "lmsysorg/sglang:v1.0.1"
+# Pinned llama.cpp CUDA 12.8 server build (Qwen4-35B-A3B hybrid GDN/QSA +
+# `--lazy-mode` Engram mmap + `draft-mtp` / `draft-dflash2` + `mmproj`).
+LLAMA_CPP_IMAGE_TAG = "ghcr.io/ggml-org/llama.cpp:server-cuda-b13719"
+LLAMA_SERVER_BIN = "/app/llama-server"
 # Modal Image Builder <= 2024.10 (especially the legacy 2023.12 default on
 # older workspaces) pip-installs Modal's own requirements into the base image's
 # Python environment, downgrading `pydantic` to 1.x and `fastapi` to 0.88 inside
 # `/opt/sglang` and breaking SGLang/compressed_tensors at import time. Builder
-# 2025.06+ mounts Modal's runtime out-of-band without mutating `/opt/sglang`.
+# 2025.06+ mounts Modal's runtime out-of-band without mutating the base image.
 MIN_IMAGE_BUILDER_VERSION = "2025.06"
 MODELS_DIR = "/root/models"
 
 HOST = "0.0.0.0"
 DEFAULT_PORT = 30000
+LLAMA_DEFAULT_PORT = 8080
 DEFAULT_API_KEY_SECRET = "llm-api-key"
 DEFAULT_API_KEY_ENV = "OPENAI_API_KEY"
 
@@ -117,6 +122,28 @@ def build_image(
     )
 
 
+def build_llama_cpp_image(
+    python_sources: Sequence[str], *, registry_tag: str = LLAMA_CPP_IMAGE_TAG
+) -> modal.Image:
+    """The container image: official pinned llama.cpp CUDA server + Python 3.12."""
+    os.environ.setdefault("MODAL_IMAGE_BUILDER_VERSION", MIN_IMAGE_BUILDER_VERSION)
+    return (
+        modal.Image.from_registry(registry_tag, add_python="3.12")
+        # Clear the upstream image's default `llama-server` entrypoint so Modal
+        # can run our Python lifecycle hooks and supervise the subprocess.
+        .entrypoint([])
+        .pip_install("huggingface_hub[hf_transfer]==1.29.0", "httpx==0.28.1")
+        .env(
+            {
+                "HF_XET_HIGH_PERFORMANCE": "1",
+                "HF_HUB_ENABLE_HF_TRANSFER": "1",
+                "PYTHONUNBUFFERED": "1",
+            }
+        )
+        .add_local_python_source(*python_sources)
+    )
+
+
 def resolve_api_key(*, require_api_key: bool, env_var: str = DEFAULT_API_KEY_ENV) -> str | None:
     """Read the Bearer API key from the container environment, failing closed.
 
@@ -194,26 +221,68 @@ def launch_sglang(
     return subprocess.Popen(full_cmd, env=env)
 
 
-def wait_for_sglang(process: subprocess.Popen, url: str, timeout: float = 900.0) -> None:
-    """Block until SGLang's `/health` returns 200, failing fast if it exits."""
+def launch_llama_server(
+    cmd: Sequence[str],
+    *,
+    model_dir: str,
+    required_files: Sequence[str],
+    api_key: str | None = None,
+) -> subprocess.Popen:
+    """Verify GGUF files on the Volume and launch `llama-server`."""
+    assert_snapshot_present(model_dir, required_files)
+
+    full_cmd = list(cmd)
+    if api_key is not None:
+        full_cmd.extend(["--api-key", api_key])
+
+    print("launching llama-server:", " ".join(redact_command(full_cmd)), flush=True)
+    return subprocess.Popen(full_cmd)
+
+
+def wait_for_http_health(
+    process: subprocess.Popen,
+    url: str,
+    *,
+    name: str = "server",
+    timeout: float = 900.0,
+) -> None:
+    """Block until `{url}/health` returns 200, failing fast if the child exits."""
     import httpx
 
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if (code := process.poll()) is not None:
-            raise RuntimeError(f"SGLang exited during startup with code {code}")
+            raise RuntimeError(f"{name} exited during startup with code {code}")
         try:
             if httpx.get(f"{url}/health", timeout=5.0).status_code == 200:
                 return
         except httpx.HTTPError:
             pass
         time.sleep(1.0)
-    raise TimeoutError(f"SGLang did not become ready within {timeout}s")
+    raise TimeoutError(f"{name} did not become ready within {timeout}s")
 
 
-def stop_sglang(process: subprocess.Popen) -> None:
+def wait_for_sglang(process: subprocess.Popen, url: str, timeout: float = 900.0) -> None:
+    """Block until SGLang's `/health` returns 200, failing fast if it exits."""
+    wait_for_http_health(process, url, name="SGLang", timeout=timeout)
+
+
+def wait_for_llama_server(process: subprocess.Popen, url: str, timeout: float = 600.0) -> None:
+    """Block until `llama-server`'s `/health` returns 200, failing fast on exit."""
+    wait_for_http_health(process, url, name="llama-server", timeout=timeout)
+
+
+def stop_process(process: subprocess.Popen) -> None:
     process.terminate()
     try:
         process.wait(timeout=30)
     except subprocess.TimeoutExpired:
         process.kill()
+
+
+def stop_sglang(process: subprocess.Popen) -> None:
+    stop_process(process)
+
+
+def stop_llama_server(process: subprocess.Popen) -> None:
+    stop_process(process)

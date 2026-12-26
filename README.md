@@ -16,7 +16,8 @@ environment and tooling.
 | [`redgpt2gpt/`](redgpt2gpt/) | RedGPT2, GPT edition — a Krea 2 finetune, fp8, the lightest of the Krea 2 services |
 | [`redcraft3/`](redcraft3/) | RedCraft v3 — a Krea 2 finetune, fp8, the only one whose author publishes a sampler recipe |
 | [`darkbeast3/`](darkbeast3/) | Dark Beast v3 — a Krea 2 finetune, int8, from a listing whose headline product is a video model |
-| [`qwen4uncensored/`](qwen4uncensored/) | Qwen4-35B-A3B-UNCENSORED-NVFP4 via SGLang — OpenAI-compatible API (text, reasoning, vision, tool calling) with DFlash2 speculative decoding on Blackwell (`RTX-PRO-6000` default) |
+| [`qwen4uncensored/`](qwen4uncensored/) | Qwen4-35B-A3B-UNCENSORED-NVFP4 via SGLang — OpenAI-compatible API (text, reasoning, vision, tool calling) with DFlash2 speculative decoding on Blackwell (`RTX-PRO-6000` default, `~$3.39/hr`) |
+| [`qwen4gguf/`](qwen4gguf/) | Qwen4-35B-A3B-UNCENSORED-GGUF via `llama-server` — low-cost OpenAI-compatible API (`Q4_K_M` + lazy-mmap Engram + CPU `mmproj` vision) on an NVIDIA `L4` (`~$0.74/hr`) with fast cold starts |
 
 Each image service exposes one URL that is simultaneously a real ComfyUI server
 and a typed `/generate` contract, so a CPU-only ComfyUI can stay the UI while
@@ -55,7 +56,7 @@ built or tested. See its README before reviving one.
 | Directory | What it is |
 | --- | --- |
 | [`comfyui_modal/`](comfyui_modal/) | The container image, ComfyUI supervisor, ASGI proxy, resolution arithmetic, weight fetching, CLI transport and test doubles that every image service uses |
-| [`llm_modal/`](llm_modal/) | The pinned SGLang container image, process supervisor, fail-closed OpenAI Bearer auth, pinned HF snapshot fetcher, CLI transport and stub server that LLM services share |
+| [`llm_modal/`](llm_modal/) | Pinned SGLang and `llama.cpp` container images, process supervisors, fail-closed OpenAI Bearer auth, pinned HF snapshot fetcher, CLI transport and stub server that LLM services share |
 | [`comfy_node/`](comfy_node/) | One ComfyUI custom-node package covering every deployment — install it once, get every model's node |
 
 A service supplies only what is genuinely model-specific: its graph, its weight

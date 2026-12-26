@@ -8,9 +8,10 @@ the design decisions specific to that deployment; read both.
 Every image service here runs a headless ComfyUI on the GPU with a thin HTTP
 layer in front, rather than loading weights with `diffusers` and writing a
 sampling loop. LLM services follow the exact same rule via `llm_modal`: they run
-upstream **SGLang** directly rather than wrapping `transformers.generate`, so
-paged KV caches, quantised MoE/NVFP4 kernels, speculative decoding, reasoning
-and tool-call parsers, and the OpenAI `/v1/*` wire protocol all stay upstream.
+upstream **SGLang** or **`llama.cpp` (`llama-server`)** directly rather than
+wrapping `transformers.generate`, so paged KV caches, quantised MoE/NVFP4/GGUF
+kernels, lazy-mmap Engram tables, speculative decoding, reasoning and tool-call
+parsers, and the OpenAI `/v1/*` wire protocol all stay upstream.
 
 The reason is that the interesting parts of a modern model — noise schedules,
 guidance variants, quantised kernels, per-architecture text-encoder taps, or
@@ -36,8 +37,8 @@ modal-labs/
 ├── pyproject.toml        one environment, ruff + pytest config
 ├── comfyui_modal/        shared: image, supervisor, ASGI proxy, graph fragments,
 │                         CLI, weight fetching, test doubles
-├── llm_modal/            shared: pinned SGLang image, supervisor, fail-closed
-│                         Bearer auth, HF snapshot fetcher, CLI, test doubles
+├── llm_modal/            shared: pinned SGLang & llama.cpp images, supervisors,
+│                         fail-closed Bearer auth, HF snapshot fetcher, CLI, test doubles
 ├── comfy_node/           shared: one ComfyUI node package for every service
 ├── tests/                tests for the shared code
 ├── .github/workflows/    lint, format, test, import-check every Modal app

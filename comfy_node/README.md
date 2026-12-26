@@ -15,6 +15,7 @@ management — it runs unchanged on a CPU-only install.
 | **RedCraft v3 / Krea 2 (Modal)** | RedCraft v3 / Krea 2 (Modal) |
 | **Dark Beast v3 / Krea 2 (Modal)** | Dark Beast v3 / Krea 2 (Modal) |
 | **Qwen4 35B Uncensored (Modal)** | Qwen4 Uncensored (Modal) |
+| **Qwen4 35B Uncensored GGUF (Modal)** | Qwen4 Uncensored GGUF (Modal) |
 
 Nodes whose endpoint is unconfigured simply raise a clear error when run, so
 installing the package without deploying every service is fine.
@@ -201,11 +202,12 @@ Its Civitai listing is headlined by a *video* model ("H3 Director Edition") and
 quotes 6-10 steps; that belongs to a different base model on the same page and
 does not apply. This node renders stills.
 
-**Qwen4 35B Uncensored (Modal)** → `STRING` (text), `STRING` (reasoning), `STRING` (info)
+**Qwen4 35B Uncensored (Modal)** / **Qwen4 35B Uncensored GGUF (Modal)** → `STRING` (text), `STRING` (reasoning), `STRING` (info)
 
-Calls the remote SGLang OpenAI-compatible API (`/v1/chat/completions`) for
-prompt expansion, rewriting, chat, or image captioning. Wire `text` directly
-into any image node's `prompt` input.
+Calls the remote OpenAI-compatible API (`/v1/chat/completions`) — backed by
+SGLang on Blackwell (`qwen4uncensored/`) or `llama-server` on an L4
+(`qwen4gguf/`) — for prompt expansion, rewriting, chat, or image captioning.
+Wire `text` directly into any image node's `prompt` input.
 
 Connect the optional `image` input (up to 4 frames) to describe or analyze
 images using Qwen4's lossless BF16 vision tower. Leave `override_sampling` off

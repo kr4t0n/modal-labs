@@ -133,6 +133,33 @@ def test_build_image_opts_into_modern_image_builder_by_default(monkeypatch):
     assert service.os.environ["MODAL_IMAGE_BUILDER_VERSION"] == "2026.10"
 
 
+def test_build_llama_cpp_image_opts_into_modern_image_builder(monkeypatch):
+    monkeypatch.delenv("MODAL_IMAGE_BUILDER_VERSION", raising=False)
+    service.build_llama_cpp_image(["llm_modal"])
+    assert service.os.environ["MODAL_IMAGE_BUILDER_VERSION"] == service.MIN_IMAGE_BUILDER_VERSION
+
+
+def test_launch_llama_server_appends_api_key_and_verifies_files(tmp_path, monkeypatch):
+    (tmp_path / "model.gguf").write_text("gguf", encoding="utf-8")
+    recorded: dict = {}
+
+    class FakeProc:
+        pass
+
+    def fake_popen(cmd):
+        recorded["cmd"] = cmd
+        return FakeProc()
+
+    monkeypatch.setattr(service.subprocess, "Popen", fake_popen)
+    service.launch_llama_server(
+        ["/app/llama-server", "-m", str(tmp_path / "model.gguf")],
+        model_dir=str(tmp_path),
+        required_files=("model.gguf",),
+        api_key="sk-llama-key",
+    )
+    assert recorded["cmd"][-2:] == ["--api-key", "sk-llama-key"]
+
+
 # --- Weight snapshots -------------------------------------------------------
 
 
