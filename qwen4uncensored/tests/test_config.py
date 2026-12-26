@@ -25,6 +25,13 @@ def test_suite_imported_this_projects_config():
     assert Path(config.__file__).resolve().parent == Path(__file__).resolve().parents[1]
 
 
+def test_config_has_no_modal_dependency():
+    """Pure config/CLI modules must be importable outside a Modal environment."""
+    source = Path(config.__file__).read_text(encoding="utf-8")
+    assert "import modal" not in source
+    assert "llm_modal.service" not in source
+
+
 def test_upstream_repo_is_pinned_to_a_full_commit_sha():
     assert config.REPO_ID == "dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4"
     assert re.fullmatch(r"[0-9a-f]{40}", config.REPO_REVISION)

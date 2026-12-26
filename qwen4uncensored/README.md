@@ -104,12 +104,12 @@ For **non-thinking mode** (`reasoning_effort="off"`), Qwen4's cookbook recommend
 export MODAL_WORKSPACE=your-workspace   # or QWEN4UNCENSORED_MODAL_URL=https://...modal.run
 export OPENAI_API_KEY=sk-replace-me
 
-./qwen4uncensored/client.py health
-./qwen4uncensored/client.py models
-./qwen4uncensored/client.py validate
-./qwen4uncensored/client.py chat "Write a detailed prompt for a misty harbor at dawn"
-./qwen4uncensored/client.py chat "Describe this photo" --image photo.png --reasoning-effort low
-./qwen4uncensored/client.py chat "Explain Gated DeltaNet" --stream --show-reasoning
+uv run qwen4uncensored/client.py health
+uv run qwen4uncensored/client.py models
+uv run qwen4uncensored/client.py validate
+uv run qwen4uncensored/client.py chat "Write a detailed prompt for a misty harbor at dawn"
+uv run qwen4uncensored/client.py chat "Describe this photo" --image photo.png --reasoning-effort low
+uv run qwen4uncensored/client.py chat "Explain Gated DeltaNet" --stream --show-reasoning
 ```
 
 The CLI automatically applies Qwen4's thinking vs. non-thinking sampling

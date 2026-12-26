@@ -123,6 +123,16 @@ def test_launch_sglang_injects_api_key_and_ephemeral_admin_key(tmp_path, monkeyp
     assert admin != "sk-inference-key"
 
 
+def test_build_image_opts_into_modern_image_builder_by_default(monkeypatch):
+    monkeypatch.delenv("MODAL_IMAGE_BUILDER_VERSION", raising=False)
+    service.build_image(["llm_modal"])
+    assert service.os.environ["MODAL_IMAGE_BUILDER_VERSION"] == service.MIN_IMAGE_BUILDER_VERSION
+
+    monkeypatch.setenv("MODAL_IMAGE_BUILDER_VERSION", "2026.10")
+    service.build_image(["llm_modal"])
+    assert service.os.environ["MODAL_IMAGE_BUILDER_VERSION"] == "2026.10"
+
+
 # --- Weight snapshots -------------------------------------------------------
 
 

@@ -130,12 +130,12 @@ def build_chat_payload(
     return payload
 
 
-def cmd_health(url: str, *, api_key: str | None = None, timeout: float = 120.0) -> None:
+def cmd_health(url: str, *, api_key: str | None = None, timeout: float = 600.0) -> None:
     response = check(requests.get(f"{url}/health", headers=auth_headers(api_key), timeout=timeout))
     print(f"OK ({response.status_code}) {url}/health")
 
 
-def cmd_models(url: str, *, api_key: str | None = None, timeout: float = 120.0) -> dict[str, Any]:
+def cmd_models(url: str, *, api_key: str | None = None, timeout: float = 600.0) -> dict[str, Any]:
     data = check(
         requests.get(f"{url}/v1/models", headers=auth_headers(api_key), timeout=timeout)
     ).json()
@@ -144,7 +144,7 @@ def cmd_models(url: str, *, api_key: str | None = None, timeout: float = 120.0) 
 
 
 def cmd_validate(
-    url: str, expected_model: str, *, api_key: str | None = None, timeout: float = 120.0
+    url: str, expected_model: str, *, api_key: str | None = None, timeout: float = 600.0
 ) -> None:
     """Confirm `/health` is 200 and `/v1/models` advertises the expected model."""
     headers = auth_headers(api_key)
@@ -218,7 +218,16 @@ def build_parser(description: str, env_var: str):
     parser.add_argument("--url", help=f"defaults to ${env_var} or ${WORKSPACE_VAR}")
     parser.add_argument("--api-key", help=f"OpenAI Bearer key; defaults to ${DEFAULT_API_KEY_ENV}")
     subparsers = parser.add_subparsers(dest="command", required=True)
-    subparsers.add_parser("health", help="ping /health on the deployment")
-    subparsers.add_parser("models", help="list models from /v1/models")
-    subparsers.add_parser("validate", help="check /health and /v1/models against expectations")
+    for name, help_text in (
+        ("health", "ping /health on the deployment"),
+        ("models", "list models from /v1/models"),
+        ("validate", "check /health and /v1/models against expectations"),
+    ):
+        sub = subparsers.add_parser(name, help=help_text)
+        sub.add_argument(
+            "--timeout",
+            type=float,
+            default=600.0,
+            help="request timeout in seconds (allows for cold container startup)",
+        )
     return parser, subparsers

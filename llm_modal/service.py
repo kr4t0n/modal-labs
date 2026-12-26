@@ -21,6 +21,12 @@ import modal
 # Pinned SGLang release (CUDA 13.4, native Qwen4 MoE + modelopt_mixed + DFlash2
 # + qwen4 reasoning/tool parsers). Never float `:latest` or nightly tags.
 SGLANG_IMAGE_TAG = "lmsysorg/sglang:v1.0.1"
+# Modal Image Builder <= 2024.10 (especially the legacy 2023.12 default on
+# older workspaces) pip-installs Modal's own requirements into the base image's
+# Python environment, downgrading `pydantic` to 1.x and `fastapi` to 0.88 inside
+# `/opt/sglang` and breaking SGLang/compressed_tensors at import time. Builder
+# 2025.06+ mounts Modal's runtime out-of-band without mutating `/opt/sglang`.
+MIN_IMAGE_BUILDER_VERSION = "2025.06"
 MODELS_DIR = "/root/models"
 
 HOST = "0.0.0.0"
@@ -89,6 +95,10 @@ def build_image(
     python_sources: Sequence[str], *, registry_tag: str = SGLANG_IMAGE_TAG
 ) -> modal.Image:
     """The container image: official pinned SGLang image plus local sources."""
+    # Opt into a builder that mounts Modal's client runtime out-of-band rather
+    # than pip-installing legacy dependencies into `/opt/sglang`, while still
+    # respecting any explicit `MODAL_IMAGE_BUILDER_VERSION` override.
+    os.environ.setdefault("MODAL_IMAGE_BUILDER_VERSION", MIN_IMAGE_BUILDER_VERSION)
     return (
         modal.Image.from_registry(registry_tag)
         # Silence the upstream image's interactive banner on container boot.

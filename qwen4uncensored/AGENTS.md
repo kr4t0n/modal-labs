@@ -111,3 +111,12 @@ Pinned across `llm_modal/cli.py`, `comfy_node/_runtime.py`, and
 - **Cold-start timing**: Loading 47 GB from a Modal Volume plus CUDA graph
   capture takes a few minutes on a cold container (`startup_timeout=900`). Keep
   `min_containers=1` only if you want warm latency and accept idle GPU billing.
+- **Legacy Modal Image Builders (`<= 2024.10`, especially `2023.12`)**: Older
+  Modal workspaces default to Image Builder `2023.12`, which pip-installs
+  Modal's legacy container requirements (`pydantic==1.10.x`, `fastapi==0.88`)
+  directly into `/opt/sglang`, crashing `compressed_tensors` at import time
+  (`cannot import name 'GetCoreSchemaHandler' from 'pydantic'`).
+  `llm_modal.service.build_image` therefore sets
+  `MODAL_IMAGE_BUILDER_VERSION=2025.06` via `os.environ.setdefault`, which
+  mounts Modal's runtime out-of-band and leaves `/opt/sglang` untouched. Do not
+  remove this guard.

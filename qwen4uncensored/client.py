@@ -66,15 +66,15 @@ def main() -> None:
     url = cli.endpoint(args.url, ENV_URL)
 
     if args.command == "health":
-        cli.cmd_health(url, api_key=args.api_key)
+        cli.cmd_health(url, api_key=args.api_key, timeout=args.timeout)
         return
 
     if args.command == "models":
-        cli.cmd_models(url, api_key=args.api_key)
+        cli.cmd_models(url, api_key=args.api_key, timeout=args.timeout)
         return
 
     if args.command == "validate":
-        cli.cmd_validate(url, config.SERVED_MODEL_NAME, api_key=args.api_key)
+        cli.cmd_validate(url, config.SERVED_MODEL_NAME, api_key=args.api_key, timeout=args.timeout)
         return
 
     defaults = config.sampling_defaults(args.reasoning_effort)

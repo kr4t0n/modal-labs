@@ -14,7 +14,13 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
-from llm_modal.service import DEFAULT_PORT, HOST, env_flag
+DEFAULT_HOST = "0.0.0.0"
+DEFAULT_PORT = 30000
+
+
+def _env_flag(name: str, default: str) -> bool:
+    return os.environ.get(name, default).strip().lower() not in {"0", "false", "no", ""}
+
 
 # --- Pinned upstream artifact -----------------------------------------------
 REPO_ID = "dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4"
@@ -174,7 +180,7 @@ class LaunchConfig:
             ),
             kv_cache_dtype=value("KV_CACHE_DTYPE", DEFAULT_KV_CACHE_DTYPE).strip(),
             qsa_indexer_dtype=value("QSA_INDEXER_DTYPE", DEFAULT_QSA_INDEXER_DTYPE).strip(),
-            ple_offload=env_flag(f"{prefix}_PLE_OFFLOAD", "1" if DEFAULT_PLE_OFFLOAD else "0"),
+            ple_offload=_env_flag(f"{prefix}_PLE_OFFLOAD", "1" if DEFAULT_PLE_OFFLOAD else "0"),
             tp=int(value("TP", default_tp)),
         )
 
@@ -183,7 +189,7 @@ def build_launch_command(
     model_dir: str,
     cfg: LaunchConfig,
     *,
-    host: str = HOST,
+    host: str = DEFAULT_HOST,
     port: int = DEFAULT_PORT,
     python_executable: str = "python3",
 ) -> list[str]:
